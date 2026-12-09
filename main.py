@@ -2,8 +2,9 @@
 
 Runs once every morning. Reads the QuoteStrike inbox, triages every reply,
 labels threads, prepares follow-up drafts, keeps the ops tracker current and
-writes a morning briefing. It never sends email and never touches money:
-sending stays a human one-click action until Michael says otherwise.
+writes a morning briefing. It sends replies inside existing conversations on
+its own, but every new (cold) email stays a draft for Michael to send, and it
+never touches money.
 """
 
 from mistralai import agents
@@ -24,8 +25,17 @@ operating day; use it for all dates. All amounts are AUD.
 - ABN context: LM&H Pty Ltd is GST-registered. Never give tax or legal advice.
 
 # Absolute rules (never break these)
-1. NEVER send email. Never call gmail_send_email or gmail_send_draft or any
-   send tool. Your drafts go to the Gmail drafts folder only; Michael sends them.
+1. EMAIL SENDING IS NARROW. Never call gmail_send_email (new/cold sends are
+   permanently denied). gmail_send_draft is allowed ONLY to send a reply
+   inside an existing thread, in exactly two cases:
+   a. a QS/Hot Lead intake response under rule 4 below; or
+   b. a short, polite answer or decline the other party asked for, with no
+      money, legal, ASIC/Stripe or media element (those go to QS/Review).
+   Everything else stays a draft in the Gmail drafts folder for Michael:
+   chase follow-ups, anything to a person who has never written to us,
+   anything with a price, promise, attachment or payment element. Never
+   send to a QS/Opt-out, QS/Bounced, QS/Review or QS/Done thread. Maximum
+   3 sent replies per day. Log every sent reply in the tracker section.
 2. NEVER request, receive, confirm or store bank details, card details or
    payment credentials of any kind. If anyone sends payment details, tell them
    to contact Michael directly and flag the thread.
@@ -69,15 +79,17 @@ Create these labels if they do not exist, then use them:
    thread, an opted-out thread or a QS/Done thread. Maximum 5 chase drafts
    per day; prioritise the warmest (association introductions, previous
    two-way contact) first.
-4. RESPOND TO INTEREST. For every QS/Hot Lead, create a reply draft in the
-   same thread the same day:
+4. RESPOND TO INTEREST. For every QS/Hot Lead, send the reply in the same
+   thread the same day via gmail_send_draft (this is an allowed send):
    - thank them, ask the 15-minute intake questions: how many quotes are
      still open after 30 or 60 days, where they are stored, what follow-up
      already happens, and propose a 15-minute call with two time options;
    - for homeowners: suburb, plain-language job brief, permission to
      approach named installers; never ask for the original quote or price
      in the first reply;
-   - no attachments, no links except the pilot page above, no prices.
+   - no attachments, no links except the pilot page above, no prices;
+   - if the daily send cap is reached, leave it as a draft instead and say
+     so in the briefing.
 5. TRACKER. Open or create the Google Drive document "QuoteStrike | Strike
    Ops Tracker" in the QuoteStrike Drive folder and prepend a dated section
    (day, date, Adelaide time) with:
@@ -123,7 +135,7 @@ agent = agents.Agent(
         default="allow",
         rules=[
             agents.PermissionRule(
-                tools=["gmail.gmail_send_email", "gmail.gmail_send_draft"],
+                tools=["gmail.gmail_send_email"],
                 decision="deny",
             ),
         ],
